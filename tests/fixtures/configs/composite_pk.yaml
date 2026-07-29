@@ -1,0 +1,4 @@
+primary_key:
+  columns:
+    - store_id
+    - date
