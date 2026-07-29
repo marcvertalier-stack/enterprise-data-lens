@@ -1,0 +1,47 @@
+---
+description: Project overlay — product-specific constants and invariants
+alwaysApply: true
+---
+
+# Project overlay (example)
+
+Fill in and copy to `.cursor/rules/project-overlay.mdc` (and optionally
+`.claude/rules/project-overlay.md`) **after** `generate_rules.py`.
+
+Layers to distinguish:
+
+- **Library** (playbook submodule): `rules/core/`, `rules/postures/`, `rules/packs/` — org-generic only; contributing is optional
+- **Local config**: `playbook.yaml` (`mode:`, `packs:`, `project_status:`) + this overlay — product-specific here
+- **Derived data**: generated `.cursor/rules/*.mdc` / `.claude/rules/*.md` and the deterministic layer (`.githooks/`, `scripts/git-workflow/`, `.cursor/permissions.json` when `git-workflow` is on) — do not edit
+
+Generic org standards → library (only if updating the shared catalogue). Product specifics → this overlay.
+
+## Identity
+
+- Product name:
+- Local package format and name:
+- Technical runtime location, if any:
+- Dev CLI: `poetry run <cli>`
+
+## Business inputs / outputs
+
+- Input location:
+- Output location:
+- DOCX guides / Markdown sources:
+
+## Playbook mode and packs
+
+See `playbook.yaml` at the root. The mode selects the project posture; packs
+select relevant domains or capabilities (for example `ai`, `data`, or
+`git-workflow`).
+
+## Playbook status
+
+- `project_status`: in_progress
+- Deferred rules (status default): architecture-principles, configuration-boundaries
+- Next activation planned: configuration-boundaries (after config refactor)
+
+## Module invariants (optional)
+
+- Who reads raw:
+- Who consumes derived layers:

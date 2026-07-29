@@ -1,0 +1,18 @@
+[tool.poetry]
+name = "enterprise-data-lens"
+version = "0.1.0"
+description = "Tool to verify business data before analysis or app development"
+authors = ["Marc"]
+readme = "README.md"
+packages = [{ include = "enterprise_data_lens", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "*"
+ruff = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
