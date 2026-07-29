@@ -8,10 +8,19 @@ packages = [{ include = "enterprise_data_lens", from = "src" }]
 
 [tool.poetry.dependencies]
 python = "^3.12"
+pandas = "^3.0.5"
+openpyxl = "^3.1.5"
+pyyaml = "^6.0.3"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "*"
 ruff = "*"
+
+[tool.poetry.scripts]
+enterprise-data-lens = "enterprise_data_lens.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["poetry-core"]
