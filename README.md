@@ -65,10 +65,34 @@ of truth.
 poetry run pytest
 ```
 
+## Git workflow
+
+This project uses the playbook packs `git-workflow` and `git-workflow-automation`.
+
+```bash
+# once per clone
+git config core.hooksPath .githooks
+
+# start a change from develop
+scripts/git-workflow/new_worktree.sh feature <name>
+
+# publish the change branch
+scripts/git-workflow/publish.sh feature/<name>
+
+# integrate into develop (runs poetry run pytest first)
+scripts/git-workflow/finish.sh feature <name>
+```
+
+Pre-commit enforces `feature/*` | `fix/*` | `release/*` branch names and runs
+Python format/lint on staged `.py` files via `scripts/format_python.sh` and
+`scripts/lint_python.sh`.
+
 ## Layout
 
 ```
 src/enterprise_data_lens/
 tests/
 tests/fixtures/
+scripts/git-workflow/
+.githooks/
 ```

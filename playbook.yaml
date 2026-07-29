@@ -1,3 +1,14 @@
 mode: prototyping
-packs: []
+project_status: starting
+packs:
+  - git-workflow
+  - git-workflow-automation
 disable_rules: []
+
+format_command: "scripts/format_python.sh"
+lint_command: "scripts/lint_python.sh"
+check_command: "poetry run pytest"
+
+keep_files:
+  - project-overlay.mdc
+  - project-overlay.md

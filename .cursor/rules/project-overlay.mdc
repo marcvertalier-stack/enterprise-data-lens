@@ -3,45 +3,37 @@ description: Project overlay — product-specific constants and invariants
 alwaysApply: true
 ---
 
-# Project overlay (example)
-
-Fill in and copy to `.cursor/rules/project-overlay.mdc` (and optionally
-`.claude/rules/project-overlay.md`) **after** `generate_rules.py`.
-
-Layers to distinguish:
-
-- **Library** (playbook submodule): `rules/core/`, `rules/postures/`, `rules/packs/` — org-generic only; contributing is optional
-- **Local config**: `playbook.yaml` (`mode:`, `packs:`, `project_status:`) + this overlay — product-specific here
-- **Derived data**: generated `.cursor/rules/*.mdc` / `.claude/rules/*.md` and the deterministic layer (`.githooks/`, `scripts/git-workflow/`, `.cursor/permissions.json` when `git-workflow` is on) — do not edit
-
-Generic org standards → library (only if updating the shared catalogue). Product specifics → this overlay.
+# Project overlay — enterprise-data-lens
 
 ## Identity
 
-- Product name:
-- Local package format and name:
-- Technical runtime location, if any:
-- Dev CLI: `poetry run <cli>`
+- Product name: **enterprise-data-lens** (Data Inspector)
+- Local package: Poetry package `enterprise-data-lens` / import `enterprise_data_lens`
+- Dev CLI: `poetry run enterprise-data-lens`
 
 ## Business inputs / outputs
 
-- Input location:
-- Output location:
-- DOCX guides / Markdown sources:
+- Input: local CSV/XLSX files (runtime under `data/`, gitignored; fixtures under `tests/fixtures/`)
+- Output: structured JSON inspection report + human-readable summary (stdout / `--output`)
+- No DOCX guides in this prototype
 
 ## Playbook mode and packs
 
-See `playbook.yaml` at the root. The mode selects the project posture; packs
-select relevant domains or capabilities (for example `ai`, `data`, or
-`git-workflow`).
+See `playbook.yaml` at the root.
+
+- Mode: `prototyping`
+- Packs: `git-workflow`, `git-workflow-automation`
+- Blocking check: `poetry run pytest`
+- Format / lint (pre-commit): `scripts/format_python.sh`, `scripts/lint_python.sh`
 
 ## Playbook status
 
-- `project_status`: in_progress
-- Deferred rules (status default): architecture-principles, configuration-boundaries
-- Next activation planned: configuration-boundaries (after config refactor)
+- `project_status`: starting
+- Deferred rules: none
 
-## Module invariants (optional)
+## Module invariants
 
-- Who reads raw:
-- Who consumes derived layers:
+- Deterministic inspection engine is the source of truth; never transforms source data
+- Future LLM layers consume the JSON report only (`inspect_file_as_dict`)
+- Who reads raw files: `io/` readers at the pipeline boundary
+- Who profiles tables: `detection/` + `profiling/` (no I/O side effects)
