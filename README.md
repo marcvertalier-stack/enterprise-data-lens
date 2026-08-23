@@ -99,13 +99,13 @@ This project uses the playbook packs `git-workflow` and `git-workflow-automation
 git config core.hooksPath .githooks
 
 # start a change from develop
-scripts/git-workflow/new_worktree.sh feature <name>
+playbook/tools/git/new_worktree.sh feature <name>
 
 # publish the change branch
-scripts/git-workflow/publish.sh feature/<name>
+playbook/tools/git/publish.sh feature/<name>
 
 # integrate into develop (runs poetry run pytest first)
-scripts/git-workflow/finish.sh feature <name>
+playbook/tools/git/finish.sh feature <name>
 ```
 
 Pre-commit enforces `feature/*` | `fix/*` | `release/*` branch names and runs
@@ -118,6 +118,6 @@ Python format/lint on staged `.py` files via `scripts/format_python.sh` and
 src/enterprise_data_lens/
 tests/
 tests/fixtures/
-scripts/git-workflow/
+playbook/               # submodule, branch develop
 .githooks/
 ```

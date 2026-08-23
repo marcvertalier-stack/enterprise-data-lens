@@ -20,6 +20,7 @@ See `playbook.yaml` at the root.
 - Packs: `git-workflow`, `git-workflow-automation`
 - Blocking check: `poetry run pytest`
 - Format / lint (pre-commit): `scripts/format_python.sh`, `scripts/lint_python.sh`
+- Regen: `python playbook/tools/compiler/generate_playbook.py --clean`
 
 ## Playbook status
 

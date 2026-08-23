@@ -1,5 +1,6 @@
 mode: prototyping
 project_status: starting
+dependency_tool: poetry
 packs:
   - git-workflow
   - git-workflow-automation
