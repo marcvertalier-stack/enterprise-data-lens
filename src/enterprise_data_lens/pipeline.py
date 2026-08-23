@@ -12,9 +12,11 @@ from enterprise_data_lens.columns_config import (
 )
 from enterprise_data_lens.config import InspectorConfig, load_config
 from enterprise_data_lens.detection.tables import (
+    detect_header_row,
     detect_tables_in_grid,
     extract_table_frame,
     range_address,
+    table_from_header_row,
 )
 from enterprise_data_lens.io.csv_reader import read_csv_grid
 from enterprise_data_lens.io.xlsx_reader import read_xlsx_sheets
@@ -212,6 +214,36 @@ def _resolve_columns_config(
     return load_columns_config(columns_config)
 
 
+def _detect_tables_for_sheet(
+    grid,
+    *,
+    sheet_name: str | None,
+    origin_row: int = 1,
+    origin_col: int = 1,
+    excel_tables: list | None = None,
+    declared_columns: list[str] | None = None,
+):
+    if declared_columns:
+        header_index = detect_header_row(grid, declared_columns)
+        if header_index is not None:
+            return [
+                table_from_header_row(
+                    grid,
+                    header_index,
+                    sheet_name=sheet_name,
+                    origin_row=origin_row,
+                    origin_col=origin_col,
+                )
+            ]
+    return detect_tables_in_grid(
+        grid,
+        sheet_name=sheet_name,
+        origin_row=origin_row,
+        origin_col=origin_col,
+        excel_tables=excel_tables,
+    )
+
+
 def _restrict_detected_table(
     *,
     table_id: str,
@@ -276,7 +308,14 @@ def inspect_file(
 
     if suffix == ".csv":
         grid = read_csv_grid(file_path)
-        detected_tables = detect_tables_in_grid(grid, sheet_name=None)
+        declared_columns = (
+            columns_for_sheet(columns_scope, None) if columns_scope else None
+        )
+        detected_tables = _detect_tables_for_sheet(
+            grid,
+            sheet_name=None,
+            declared_columns=declared_columns,
+        )
         scoped_tables = 0
         for detected in detected_tables:
             column_names, data_rows, row_numbers = extract_table_frame(grid, detected)
@@ -320,17 +359,18 @@ def inspect_file(
                 min_col, min_row, _, _ = range_boundaries(sheet.used_range)
                 origin_row = min_row
                 origin_col = min_col
-            if (
-                columns_scope is not None
-                and columns_for_sheet(columns_scope, sheet.name) is None
-            ):
+            declared_columns = (
+                columns_for_sheet(columns_scope, sheet.name) if columns_scope else None
+            )
+            if columns_scope is not None and declared_columns is None:
                 continue
-            detected_tables = detect_tables_in_grid(
+            detected_tables = _detect_tables_for_sheet(
                 sheet.grid,
                 sheet_name=sheet.name,
                 origin_row=origin_row,
                 origin_col=origin_col,
                 excel_tables=sheet.excel_tables,
+                declared_columns=declared_columns,
             )
             scoped_tables = 0
             for detected in detected_tables:

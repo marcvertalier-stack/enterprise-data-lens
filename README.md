@@ -52,6 +52,9 @@ sheets:
 ```
 
 Sheet names accept `fnmatch` globs. For CSV, use the sheet name `csv`.
+When this file is passed, the header row is the first of the first 20 rows
+that contains every declared column name (extra cells ignored). If no such
+row exists, inspection falls back to the usual table detector.
 
 The JSON report is the reference output and contains:
 

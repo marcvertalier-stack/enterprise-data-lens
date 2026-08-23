@@ -1,5 +1,7 @@
 """Integration tests for end-to-end file inspection."""
 
+from openpyxl import Workbook
+
 from enterprise_data_lens import inspect_file
 from tests.conftest import fixture_path
 
@@ -107,6 +109,30 @@ def test_inspect_xlsx_restricts_to_declared_columns():
     assert report.tables[0].location.column_count == 2
     assert not any(column.name == "date" for column in report.tables[0].columns)
     assert not any(issue.column == "date" for issue in report.issues)
+
+
+def test_inspect_finds_header_by_declared_column_names(tmp_path):
+    path = tmp_path / "banner.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Sales"
+    sheet.append(["Report"])
+    sheet.append(["Group", None, "Sales"])
+    sheet.append([2026, 2026, 2026])
+    sheet.append(["store_id", "date", "amount"])
+    sheet.append(["S1", "2024-01-01", 10])
+    workbook.save(path)
+
+    columns_config = tmp_path / "columns.yaml"
+    columns_config.write_text(
+        "sheets:\n  Sales:\n    columns:\n      - store_id\n      - amount\n",
+        encoding="utf-8",
+    )
+
+    report = inspect_file(path, columns_config=columns_config)
+    assert len(report.tables) == 1
+    assert report.tables[0].location.header_row == 4
+    assert report.tables[0].column_names == ["store_id", "amount"]
 
 
 def test_inspect_csv_restricts_to_declared_columns():

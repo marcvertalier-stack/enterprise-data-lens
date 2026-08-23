@@ -1,6 +1,7 @@
 """Unit tests for table detection heuristics."""
 
 from enterprise_data_lens.detection.tables import (
+    detect_header_row,
     detect_tables_in_grid,
     extract_table_frame,
 )
@@ -22,6 +23,44 @@ def test_detects_title_before_table():
     names, rows, _ = extract_table_frame(grid, table)
     assert names == ["store_id", "date", "amount"]
     assert len(rows) == 2
+
+
+def test_detect_header_row_first_line():
+    grid = [
+        ["Code Magasin", "CA HT"],
+        ["M1", 10],
+    ]
+    assert detect_header_row(grid, ["Code Magasin", "CA HT"]) == 0
+
+
+def test_detect_header_row_below_banner_rows():
+    grid = [["titre"]] * 5 + [["Code Magasin", "CA HT"], ["M1", 10]]
+    assert detect_header_row(grid, ["Code Magasin", "CA HT"]) == 5
+
+
+def test_detect_header_row_missing_returns_none():
+    grid = [
+        ["foo", "bar"],
+        ["M1", 10],
+    ]
+    assert detect_header_row(grid, ["Code Magasin", "CA HT"]) is None
+
+
+def test_detect_header_row_partial_match_returns_none():
+    grid = [
+        ["Code Magasin", "Autre"],
+        ["M1", 10],
+    ]
+    assert detect_header_row(grid, ["Code Magasin", "CA HT"]) is None
+
+
+def test_detect_header_row_first_match_wins():
+    grid = [
+        ["Code Magasin", "CA HT"],
+        ["Code Magasin", "CA HT"],
+        ["M1", 10],
+    ]
+    assert detect_header_row(grid, ["Code Magasin", "CA HT"]) == 0
 
 
 def test_detects_multiple_side_by_side_tables():

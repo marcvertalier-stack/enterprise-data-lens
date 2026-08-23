@@ -9,6 +9,9 @@ from openpyxl.utils import get_column_letter
 
 from enterprise_data_lens.values import cell_text, is_empty
 
+# First 20 rows only; exact subset match of declared names (Flash Magasin).
+HEADER_SCAN_MAX_ROWS = 20
+
 
 @dataclass
 class DetectedTable:
@@ -26,8 +29,7 @@ class DetectedTable:
 
 def _range_address(min_row: int, max_row: int, min_col: int, max_col: int) -> str:
     return (
-        f"{get_column_letter(min_col)}{min_row}:"
-        f"{get_column_letter(max_col)}{max_row}"
+        f"{get_column_letter(min_col)}{min_row}:{get_column_letter(max_col)}{max_row}"
     )
 
 
@@ -150,6 +152,56 @@ def _score_candidate(grid: list[list[Any]], header_index: int) -> float:
     )
 
 
+def detect_header_row(
+    grid: list[list[Any]],
+    columns: list[str] | set[str],
+    *,
+    max_rows: int = HEADER_SCAN_MAX_ROWS,
+) -> int | None:
+    """0-based index of the first header row, or None.
+
+    A row matches if, after strip, it contains every name in `columns`
+    (extra cells ignored). First match wins. No fuzzy matching or scoring.
+    """
+    expected = {str(column).strip() for column in columns}
+    if not expected:
+        return None
+    for index, row in enumerate(grid[:max_rows]):
+        values = {cell_text(value) for value in row if not is_empty(value)}
+        if expected.issubset(values):
+            return index
+    return None
+
+
+def table_from_header_row(
+    grid: list[list[Any]],
+    header_index: int,
+    *,
+    sheet_name: str | None = None,
+    origin_row: int = 1,
+    origin_col: int = 1,
+) -> DetectedTable:
+    """Build a table that starts at a header row found by declared names."""
+    header = grid[header_index] if 0 <= header_index < len(grid) else []
+    filled = [index for index, value in enumerate(header) if not is_empty(value)]
+    local_min = filled[0] if filled else 0
+    local_max = filled[-1] if filled else max(len(header) - 1, 0)
+    header_row = origin_row + header_index
+    max_row = origin_row + len(grid) - 1
+    return DetectedTable(
+        sheet=sheet_name,
+        min_row=header_row,
+        max_row=max_row,
+        min_col=origin_col + local_min,
+        max_col=origin_col + local_max,
+        header_row=header_row,
+        data_min_row=header_row + 1 if max_row > header_row else header_row,
+        data_max_row=max_row,
+        confidence=0.98,
+        source="declared_columns",
+    )
+
+
 def _choose_header_row(block: list[list[Any]]) -> int:
     if not block:
         return 0
@@ -211,7 +263,9 @@ def detect_tables_in_grid(
             continue
         if local_row_end >= len(grid):
             continue
-        block = _subgrid(grid, local_row_start, local_row_end, local_col_start, local_col_end)
+        block = _subgrid(
+            grid, local_row_start, local_row_end, local_col_start, local_col_end
+        )
         header_offset = 0
         data_min = min_row + 1 if max_row > min_row else min_row
         confidence = 0.98
@@ -297,7 +351,9 @@ def detect_tables_in_grid(
             absolute_min_row = origin_row + row_start
             absolute_max_row = origin_row + row_start + len(block) - 1
             header_row = absolute_min_row + header_offset
-            data_min_row = header_row + 1 if absolute_max_row > header_row else header_row
+            data_min_row = (
+                header_row + 1 if absolute_max_row > header_row else header_row
+            )
             confidence = _score_candidate(block, header_offset)
             if confidence < 0.25 and len(block) < 2:
                 continue
@@ -350,7 +406,9 @@ def extract_table_frame(
     row_numbers: list[int] = []
     if local_data_start <= local_data_end and local_data_start >= 0:
         for offset, row in enumerate(
-            _subgrid(grid, local_data_start, local_data_end, local_col_start, local_col_end)
+            _subgrid(
+                grid, local_data_start, local_data_end, local_col_start, local_col_end
+            )
         ):
             data_rows.append(row)
             row_numbers.append(detected.data_min_row + offset)
