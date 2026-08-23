@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from enterprise_data_lens.columns_config import (
+    ColumnsConfig,
+    columns_for_sheet,
+    load_columns_config,
+    restrict_table_columns,
+)
 from enterprise_data_lens.config import InspectorConfig, load_config
 from enterprise_data_lens.detection.tables import (
     detect_tables_in_grid,
@@ -198,9 +204,53 @@ def _profile_table(
     return table, issues
 
 
+def _resolve_columns_config(
+    columns_config: ColumnsConfig | str | Path | None,
+) -> ColumnsConfig | None:
+    if isinstance(columns_config, ColumnsConfig):
+        return columns_config
+    return load_columns_config(columns_config)
+
+
+def _restrict_detected_table(
+    *,
+    table_id: str,
+    sheet_name: str | None,
+    column_names: list[str],
+    data_rows: list,
+    columns_config: ColumnsConfig | None,
+) -> tuple[list[str], list, list[Issue]] | None:
+    """Return restricted columns/rows, or None when the sheet is out of scope."""
+    if columns_config is None:
+        return column_names, data_rows, []
+    declared_columns = columns_for_sheet(columns_config, sheet_name)
+    if declared_columns is None:
+        return None
+    kept_names, kept_rows, missing = restrict_table_columns(
+        column_names=column_names,
+        data_rows=data_rows,
+        declared_columns=declared_columns,
+    )
+    missing_issues = [
+        Issue(
+            type="declared_column_missing",
+            severity="error",
+            table_id=table_id,
+            column=column,
+            description=(
+                f'Declared column "{column}" is missing from sheet '
+                f'"{sheet_name or "csv"}".'
+            ),
+        )
+        for column in missing
+    ]
+    return kept_names, kept_rows, missing_issues
+
+
 def inspect_file(
     path: str | Path,
     config: InspectorConfig | str | Path | None = None,
+    columns_config: ColumnsConfig | str | Path | None = None,
 ) -> InspectionReport:
     file_path = Path(path)
     if not file_path.exists():
@@ -210,6 +260,7 @@ def inspect_file(
         inspector_config = config
     else:
         inspector_config = load_config(config)
+    columns_scope = _resolve_columns_config(columns_config)
 
     suffix = file_path.suffix.lower()
     file_info = FileInfo(
@@ -226,13 +277,21 @@ def inspect_file(
     if suffix == ".csv":
         grid = read_csv_grid(file_path)
         detected_tables = detect_tables_in_grid(grid, sheet_name=None)
-        sheets.append(
-            SheetInfo(name="csv", used_range=None, table_count=len(detected_tables))
-        )
+        scoped_tables = 0
         for detected in detected_tables:
+            column_names, data_rows, row_numbers = extract_table_frame(grid, detected)
             table_index += 1
             table_id = f"table_{table_index}"
-            column_names, data_rows, row_numbers = extract_table_frame(grid, detected)
+            restricted = _restrict_detected_table(
+                table_id=table_id,
+                sheet_name=None,
+                column_names=column_names,
+                data_rows=data_rows,
+                columns_config=columns_scope,
+            )
+            if restricted is None:
+                continue
+            column_names, data_rows, scope_issues = restricted
             table, table_issues = _profile_table(
                 table_id=table_id,
                 sheet_name=None,
@@ -243,7 +302,13 @@ def inspect_file(
                 config=inspector_config,
             )
             tables.append(table)
+            issues.extend(scope_issues)
             issues.extend(table_issues)
+            scoped_tables += 1
+        if columns_scope is None or scoped_tables:
+            sheets.append(
+                SheetInfo(name="csv", used_range=None, table_count=scoped_tables)
+            )
     elif suffix in {".xlsx", ".xlsm"}:
         excel_sheets = read_xlsx_sheets(file_path)
         for sheet in excel_sheets:
@@ -255,6 +320,11 @@ def inspect_file(
                 min_col, min_row, _, _ = range_boundaries(sheet.used_range)
                 origin_row = min_row
                 origin_col = min_col
+            if (
+                columns_scope is not None
+                and columns_for_sheet(columns_scope, sheet.name) is None
+            ):
+                continue
             detected_tables = detect_tables_in_grid(
                 sheet.grid,
                 sheet_name=sheet.name,
@@ -262,22 +332,26 @@ def inspect_file(
                 origin_col=origin_col,
                 excel_tables=sheet.excel_tables,
             )
-            sheets.append(
-                SheetInfo(
-                    name=sheet.name,
-                    used_range=sheet.used_range,
-                    table_count=len(detected_tables),
-                )
-            )
+            scoped_tables = 0
             for detected in detected_tables:
-                table_index += 1
-                table_id = f"table_{table_index}"
                 column_names, data_rows, row_numbers = extract_table_frame(
                     sheet.grid,
                     detected,
                     origin_row=origin_row,
                     origin_col=origin_col,
                 )
+                table_index += 1
+                table_id = f"table_{table_index}"
+                restricted = _restrict_detected_table(
+                    table_id=table_id,
+                    sheet_name=sheet.name,
+                    column_names=column_names,
+                    data_rows=data_rows,
+                    columns_config=columns_scope,
+                )
+                if restricted is None:
+                    continue
+                column_names, data_rows, scope_issues = restricted
                 table, table_issues = _profile_table(
                     table_id=table_id,
                     sheet_name=sheet.name,
@@ -289,7 +363,16 @@ def inspect_file(
                     merged_ranges=sheet.merged_ranges or None,
                 )
                 tables.append(table)
+                issues.extend(scope_issues)
                 issues.extend(table_issues)
+                scoped_tables += 1
+            sheets.append(
+                SheetInfo(
+                    name=sheet.name,
+                    used_range=sheet.used_range,
+                    table_count=scoped_tables,
+                )
+            )
     else:
         raise ValueError(
             f"Unsupported format '{suffix}'. Supported formats: .csv, .xlsx"
@@ -316,10 +399,13 @@ def inspect_file(
 def inspect_file_as_dict(
     path: str | Path,
     config: InspectorConfig | str | Path | None = None,
+    columns_config: ColumnsConfig | str | Path | None = None,
 ) -> dict:
     """Library helper returning the stable JSON-ready report dictionary.
 
     Future LLM interpretation layers can consume this payload without
     re-reading or transforming the source file.
     """
-    return report_to_dict(inspect_file(path, config=config))
+    return report_to_dict(
+        inspect_file(path, config=config, columns_config=columns_config)
+    )

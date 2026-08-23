@@ -81,9 +81,7 @@ def test_inspect_invalid_and_composite_primary_keys():
 
 def test_inspect_total_and_repeated_header():
     total = inspect_file(fixture_path("xlsx", "total_row.xlsx"))
-    assert any(
-        "total" in item["reasons"] for item in total.tables[0].suspicious_rows
-    )
+    assert any("total" in item["reasons"] for item in total.tables[0].suspicious_rows)
 
     repeated = inspect_file(fixture_path("xlsx", "repeated_header.xlsx"))
     assert any(issue.type == "repeated_header" for issue in repeated.issues)
@@ -94,3 +92,50 @@ def test_inspect_unnamed_duplicate_columns():
     issue_types = {issue.type for issue in report.issues}
     assert "duplicate_column_name" in issue_types
     assert "unnamed_column" in issue_types
+
+
+def test_inspect_xlsx_restricts_to_declared_columns():
+    unrestricted = inspect_file(fixture_path("xlsx", "clean_single_table.xlsx"))
+    assert unrestricted.tables[0].column_names == ["store_id", "date", "amount"]
+
+    report = inspect_file(
+        fixture_path("xlsx", "clean_single_table.xlsx"),
+        columns_config=fixture_path("configs", "sales_amount_columns.yaml"),
+    )
+    assert len(report.tables) == 1
+    assert report.tables[0].column_names == ["store_id", "amount"]
+    assert report.tables[0].location.column_count == 2
+    assert not any(column.name == "date" for column in report.tables[0].columns)
+    assert not any(issue.column == "date" for issue in report.issues)
+
+
+def test_inspect_csv_restricts_to_declared_columns():
+    report = inspect_file(
+        fixture_path("csv", "clean.csv"),
+        columns_config=fixture_path("configs", "csv_amount_columns.yaml"),
+    )
+    assert report.tables[0].column_names == ["store_id", "amount"]
+
+
+def test_inspect_skips_sheets_outside_columns_config():
+    report = inspect_file(
+        fixture_path("xlsx", "clean_single_table.xlsx"),
+        columns_config=fixture_path("configs", "glob_period_columns.yaml"),
+    )
+    assert report.tables == []
+    assert "Sales" not in [sheet.name for sheet in report.sheets]
+
+
+def test_inspect_reports_missing_declared_column():
+    report = inspect_file(
+        fixture_path("xlsx", "clean_single_table.xlsx"),
+        columns_config=fixture_path("configs", "sales_missing_column.yaml"),
+    )
+    assert report.tables[0].column_names == ["store_id", "amount"]
+    missing = [
+        issue
+        for issue in report.issues
+        if issue.type == "declared_column_missing" and issue.column == "missing_kpi"
+    ]
+    assert missing
+    assert missing[0].severity == "error"

@@ -33,6 +33,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional YAML inspector configuration",
     )
     inspect_parser.add_argument(
+        "--columns-config",
+        type=Path,
+        default=None,
+        help="Optional YAML listing in-scope sheets and columns",
+    )
+    inspect_parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -46,7 +52,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "inspect":
-        report = inspect_file(args.path, config=args.config)
+        report = inspect_file(
+            args.path,
+            config=args.config,
+            columns_config=args.columns_config,
+        )
         if args.output is not None:
             write_json_report(report, args.output)
         sys.stdout.write(render_summary(report))

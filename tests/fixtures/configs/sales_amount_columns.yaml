@@ -1,0 +1,5 @@
+sheets:
+  Sales:
+    columns:
+      - store_id
+      - amount

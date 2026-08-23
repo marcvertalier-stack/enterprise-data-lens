@@ -20,10 +20,11 @@ poetry install
 ```bash
 poetry run enterprise-data-lens inspect ventes.xlsx
 poetry run enterprise-data-lens inspect ventes.xlsx --config inspector.yaml
+poetry run enterprise-data-lens inspect ventes.xlsx --columns-config columns.yaml
 poetry run enterprise-data-lens inspect ventes.csv --output report.json
 ```
 
-Optional configuration example (`inspector.yaml`):
+Optional primary-key configuration (`inspector.yaml`):
 
 ```yaml
 primary_key:
@@ -31,6 +32,26 @@ primary_key:
     - store_id
     - date
 ```
+
+Optional columns-scope configuration (`columns.yaml`). When this file is
+passed, only matching sheets are inspected and only the listed columns are
+profiled. Other sheets and columns are ignored. A declared column that is
+absent from the file is reported as `declared_column_missing`. Without this
+file, the inspector keeps its current full-file behaviour.
+
+```yaml
+sheets:
+  Sales:
+    columns:
+      - store_id
+      - amount
+  "[0-9][0-9]-2026":
+    columns:
+      - Code
+      - CA HT
+```
+
+Sheet names accept `fnmatch` globs. For CSV, use the sheet name `csv`.
 
 The JSON report is the reference output and contains:
 
@@ -51,7 +72,11 @@ A human-readable summary is printed to stdout from the same report.
 ```python
 from enterprise_data_lens import inspect_file, inspect_file_as_dict
 
-report = inspect_file("ventes.xlsx", config="inspector.yaml")
+report = inspect_file(
+    "ventes.xlsx",
+    config="inspector.yaml",
+    columns_config="columns.yaml",
+)
 payload = inspect_file_as_dict("ventes.csv")
 ```
 
