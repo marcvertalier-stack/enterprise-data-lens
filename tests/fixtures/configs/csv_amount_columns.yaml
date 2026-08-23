@@ -1,0 +1,5 @@
+sheets:
+  csv:
+    columns:
+      - store_id
+      - amount
