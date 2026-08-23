@@ -24,6 +24,11 @@ poetry run enterprise-data-lens inspect ventes.xlsx --columns-config columns.yam
 poetry run enterprise-data-lens inspect ventes.csv --output report.json
 ```
 
+XLSX files are read with openpyxl. If the workbook stylesheet is invalid
+(a common vendor-Excel defect), the reader falls back to calamine for cell
+values. Merged ranges and native Excel tables are then omitted from the
+report.
+
 Optional primary-key configuration (`inspector.yaml`):
 
 ```yaml

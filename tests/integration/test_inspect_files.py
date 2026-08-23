@@ -1,7 +1,12 @@
 """Integration tests for end-to-end file inspection."""
 
+from pathlib import Path
+
+import pytest
+from openpyxl import load_workbook
+
 from enterprise_data_lens import inspect_file
-from tests.conftest import fixture_path
+from tests.conftest import copy_xlsx_with_invalid_stylesheet, fixture_path
 
 
 def test_inspect_clean_csv():
@@ -139,3 +144,16 @@ def test_inspect_reports_missing_declared_column():
     ]
     assert missing
     assert missing[0].severity == "error"
+
+
+def test_inspect_xlsx_with_invalid_stylesheet(tmp_path: Path):
+    broken = copy_xlsx_with_invalid_stylesheet(
+        fixture_path("xlsx", "clean_single_table.xlsx"),
+        tmp_path / "invalid_stylesheet.xlsx",
+    )
+    with pytest.raises(ValueError, match="stylesheet"):
+        load_workbook(broken, data_only=True, read_only=False)
+
+    report = inspect_file(broken)
+    assert report.tables[0].location.sheet == "Sales"
+    assert report.tables[0].column_names == ["store_id", "date", "amount"]
